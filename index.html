@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>当番表メーカー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#16263f;        /* ネイビー */
+    --ink-soft:#33455f;
+    --cream:#f6f1e4;      /* クリーム背景 */
+    --paper:#fffdf7;      /* カード */
+    --accent:#c8443b;     /* ボールの赤 */
+    --accent-soft:#e7d3cf;
+    --field:#3f7350;      /* 芝グリーン */
+    --field-soft:#dde8de;
+    --line:#d9d2c0;
+    --muted:#8a8170;
+    --shadow:0 2px 0 rgba(22,38,63,.08), 0 10px 24px -12px rgba(22,38,63,.35);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Zen Kaku Gothic New",sans-serif;
+    background:var(--cream);
+    color:var(--ink);
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(circle at 12% -5%, #fffaf0 0, transparent 45%),
+                     radial-gradient(circle at 100% 0%, #efe7d2 0, transparent 35%);
+    min-height:100vh;
+  }
+
+  /* ===== header ===== */
+  header{
+    background:var(--ink);
+    color:var(--cream);
+    padding:18px 16px 16px;
+    position:relative;
+    overflow:hidden;
+    border-bottom:4px solid var(--accent);
+  }
+  header::after{ /* 野球ボールのステッチ風ライン */
+    content:"";position:absolute;right:-40px;top:-30px;width:140px;height:140px;
+    border-radius:50%;border:3px dashed var(--accent);opacity:.25;
+  }
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand .ball{
+    width:34px;height:34px;border-radius:50%;background:var(--cream);
+    position:relative;flex:none;box-shadow:inset 0 0 0 2px #e7dcc2;
+  }
+  .brand .ball::before,.brand .ball::after{
+    content:"";position:absolute;top:5px;bottom:5px;width:9px;
+    border:2px solid var(--accent);border-top:none;border-bottom:none;border-radius:50%;
+  }
+  .brand .ball::before{left:6px;border-right:none;}
+  .brand .ball::after{right:6px;border-left:none;}
+  .brand h1{
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:900;
+    font-size:22px;margin:0;letter-spacing:.02em;
+  }
+  .brand .sub{font-size:11px;color:#aeb9cc;margin-top:1px;letter-spacing:.08em;}
+
+  .teamrow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}
+  .teamrow .fld{flex:1;min-width:130px;}
+  .teamrow label{display:block;font-size:10px;color:#9fb0c8;letter-spacing:.1em;margin-bottom:3px;}
+  .teamrow input,.teamrow select{
+    width:100%;background:#1f324f;border:1px solid #36496a;color:var(--cream);
+    border-radius:9px;padding:9px 10px;font-family:inherit;font-size:15px;
+  }
+  .teamrow input:focus,.teamrow select:focus{outline:2px solid var(--accent);outline-offset:0;}
+
+  /* ===== tabs ===== */
+  nav.tabs{
+    display:flex;background:var(--paper);border-bottom:1px solid var(--line);
+    position:sticky;top:0;z-index:20;box-shadow:0 6px 14px -12px rgba(0,0,0,.4);
+  }
+  nav.tabs button{
+    flex:1;border:none;background:none;padding:11px 4px 9px;cursor:pointer;
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:700;font-size:12.5px;color:var(--muted);
+    border-bottom:3px solid transparent;transition:.15s;display:flex;flex-direction:column;
+    align-items:center;gap:3px;
+  }
+  nav.tabs button .n{
+    font-family:"Bebas Neue",sans-serif;font-size:17px;line-height:1;
+    width:23px;height:23px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:var(--field-soft);color:var(--field);
+  }
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--accent);}
+  nav.tabs button.active .n{background:var(--accent);color:#fff;}
+
+  main{max-width:760px;margin:0 auto;padding:16px 14px 90px;}
+  .panel{display:none;animation:fade .25s ease;}
+  .panel.active{display:block;}
+  @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+  .card{
+    background:var(--paper);border:1px solid var(--line);border-radius:16px;
+    padding:16px;box-shadow:var(--shadow);margin-bottom:16px;
+  }
+  .card h2{
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:16px;margin:0 0 4px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .card h2 .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;}
+  .hint{font-size:12.5px;color:var(--muted);margin:0 0 14px;}
+
+  /* buttons */
+  .btn{
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:700;font-size:14px;
+    border:none;border-radius:10px;padding:11px 16px;cursor:pointer;transition:.15s;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  }
+  .btn-primary{background:var(--ink);color:var(--cream);box-shadow:0 3px 0 #0b1729;}
+  .btn-primary:active{transform:translateY(2px);box-shadow:0 1px 0 #0b1729;}
+  .btn-accent{background:var(--accent);color:#fff;box-shadow:0 3px 0 #93302a;}
+  .btn-accent:active{transform:translateY(2px);box-shadow:0 1px 0 #93302a;}
+  .btn-ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);}
+  .btn-ghost:active{background:var(--cream);}
+  .btn-sm{padding:7px 11px;font-size:12.5px;border-radius:8px;}
+  .btn:disabled{opacity:.4;cursor:not-allowed;}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;}
+
+  /* member input */
+  .add-row{display:flex;gap:8px;margin-bottom:14px;}
+  .add-row input{
+    flex:1;border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;
+    font-family:inherit;font-size:15px;background:#fff;
+  }
+  .add-row input:focus{outline:2px solid var(--field);}
+
+  table.members{width:100%;border-collapse:collapse;}
+  table.members th{
+    text-align:left;font-size:11px;color:var(--muted);font-weight:700;
+    letter-spacing:.05em;padding:0 4px 6px;border-bottom:1.5px solid var(--line);
+  }
+  table.members td{padding:8px 4px;border-bottom:1px dashed var(--line);vertical-align:middle;}
+  table.members td.name{font-weight:500;}
+  table.members td.cnt{width:78px;}
+  table.members td.cnt input{
+    width:54px;border:1.5px solid var(--line);border-radius:8px;padding:6px;
+    font-family:"Bebas Neue",sans-serif;font-size:18px;text-align:center;background:#fff;color:var(--ink);
+  }
+  table.members td.act{width:34px;text-align:right;}
+  .del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;line-height:1;padding:4px;}
+  .del:hover{color:var(--accent);}
+  .empty{color:var(--muted);font-size:13px;text-align:center;padding:18px 0;}
+
+  /* calendar */
+  .calbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .calbar .mlabel{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:17px;}
+  .calbar .mlabel b{font-family:"Bebas Neue",sans-serif;font-size:25px;color:var(--accent);margin:0 2px;}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;}
+  .cal .dow{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:4px 0;}
+  .cal .dow.sun{color:var(--accent);}
+  .cal .dow.sat{color:#3a6bb0;}
+  .cell{
+    aspect-ratio:1/1;border-radius:9px;border:1.5px solid transparent;background:#f1ebda;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-size:14px;cursor:pointer;position:relative;transition:.12s;color:var(--ink-soft);
+  }
+  .cell.blank{background:transparent;cursor:default;}
+  .cell.sun{color:var(--accent);}
+  .cell.sat{color:#3a6bb0;}
+  .cell.duty{background:var(--field-soft);border-color:var(--field);color:var(--field);font-weight:700;}
+  .cell.duty::after{content:"当番";position:absolute;bottom:3px;font-size:8px;letter-spacing:.04em;opacity:.8;}
+  .cell.selectable:active{transform:scale(.93);}
+  .cell.ng{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
+  .cell.ng::after{content:"NG";position:absolute;bottom:3px;font-size:9px;color:#fff;letter-spacing:.05em;}
+  .cell.disabled{opacity:.35;cursor:default;}
+  .cell.today{box-shadow:inset 0 0 0 2px var(--ink);}
+
+  .perday{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);}
+  .perday label{font-size:13px;font-weight:700;}
+  .stepper{display:flex;align-items:center;gap:0;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;}
+  .stepper button{width:38px;height:38px;border:none;background:#fff;font-size:20px;cursor:pointer;color:var(--ink);}
+  .stepper button:active{background:var(--cream);}
+  .stepper .val{width:42px;text-align:center;font-family:"Bebas Neue",sans-serif;font-size:22px;border-left:1.5px solid var(--line);border-right:1.5px solid var(--line);line-height:38px;}
+
+  /* member picker chips (NG tab) */
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px;}
+  .chip{
+    border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;
+    font-size:13px;font-weight:500;cursor:pointer;transition:.12s;
+  }
+  .chip.active{background:var(--ink);color:var(--cream);border-color:var(--ink);}
+  .chip .b{font-family:"Bebas Neue",sans-serif;font-size:14px;margin-left:5px;color:var(--accent);}
+  .chip.active .b{color:#ffb3ad;}
+
+  /* schedule result */
+  .sched-list{list-style:none;margin:0;padding:0;}
+  .sched-list li{
+    display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px dashed var(--line);
+  }
+  .sched-list li .date{flex:none;width:64px;text-align:center;}
+  .sched-list li .date .d{font-family:"Bebas Neue",sans-serif;font-size:26px;line-height:1;color:var(--ink);}
+  .sched-list li .date .w{font-size:10px;color:var(--muted);}
+  .sched-list li .date .w.sun{color:var(--accent);}
+  .sched-list li .date .w.sat{color:#3a6bb0;}
+  .sched-list li .who{flex:1;display:flex;flex-wrap:wrap;gap:6px;}
+  .who select{
+    border:1.5px solid var(--line);border-radius:8px;padding:7px 8px;font-family:inherit;
+    font-size:13.5px;background:#fff;color:var(--ink);max-width:100%;
+  }
+  .who select.unset{border-color:var(--accent);color:var(--accent);}
+  .warn{background:#fcecea;border:1px solid var(--accent-soft);color:var(--accent);
+    border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:14px;}
+
+  /* fairness bars */
+  .fair{margin-top:4px;}
+  .fair .frow{display:flex;align-items:center;gap:9px;margin-bottom:7px;font-size:13px;}
+  .fair .frow .fname{width:88px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .fair .frow .bar{flex:1;height:14px;background:#eee6d3;border-radius:7px;overflow:hidden;}
+  .fair .frow .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--field),#5a9a6d);border-radius:7px;}
+  .fair .frow .fnum{font-family:"Bebas Neue",sans-serif;font-size:17px;width:54px;text-align:right;flex:none;color:var(--ink-soft);}
+  .fair .frow .fnum b{color:var(--field);}
+
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:var(--cream);padding:12px 20px;border-radius:999px;
+    font-size:13.5px;font-weight:700;box-shadow:0 10px 30px -8px rgba(0,0,0,.5);
+    opacity:0;pointer-events:none;transition:.3s;z-index:60;border:1px solid #2f4a6a;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  .footnote{font-size:11.5px;color:var(--muted);text-align:center;margin-top:8px;}
+
+  /* ===== print ===== */
+  .print-only{display:none;}
+  @media print{
+    @page{margin:14mm;}
+    body{background:#fff;}
+    header,nav.tabs,.no-print,.toast{display:none !important;}
+    main{padding:0;max-width:none;}
+    .panel{display:none !important;}
+    .print-only{display:block;}
+    .p-title{font-family:"Zen Maru Gothic",sans-serif;text-align:center;margin-bottom:4px;}
+    .p-title .pt-team{font-size:15px;color:#333;}
+    .p-title .pt-month{font-size:26px;font-weight:900;margin:2px 0;}
+    .p-title .pt-sub{font-size:12px;color:#555;}
+    table.ptable{width:100%;border-collapse:collapse;margin-top:14px;}
+    table.ptable th,table.ptable td{border:1px solid #333;padding:9px 8px;font-size:14px;}
+    table.ptable th{background:#f0f0f0;font-size:12px;}
+    table.ptable td.pd{width:120px;font-weight:700;text-align:center;}
+    table.ptable td.pd .pw-sun{color:#000;}
+    table.ptable .pfoot td{border:none;padding-top:14px;font-size:11px;color:#555;text-align:right;}
+  }
+
+  @media (min-width:600px){
+    .cell{font-size:16px;}
+    nav.tabs button{font-size:13.5px;flex-direction:row;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="ball"></div>
+    <div>
+      <h1>当番表メーカー</h1>
+      <div class="sub">FAIR ROTATION SCHEDULER</div>
+    </div>
+  </div>
+  <div class="teamrow">
+    <div class="fld" style="flex:2">
+      <label>チーム名</label>
+      <input id="teamName" type="text" placeholder="例：みのおシニア 保護者会">
+    </div>
+    <div class="fld">
+      <label>年</label>
+      <select id="selYear"></select>
+    </div>
+    <div class="fld">
+      <label>月</label>
+      <select id="selMonth"></select>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="members" class="active"><span class="n">1</span>メンバー</button>
+  <button data-tab="days"><span class="n">2</span>当番日</button>
+  <button data-tab="ng"><span class="n">3</span>NG日</button>
+  <button data-tab="result"><span class="n">4</span>当番表</button>
+</nav>
+
+<main>
+  <!-- 1. メンバー -->
+  <section class="panel active" id="panel-members">
+    <div class="card">
+      <h2><span class="dot"></span>当番に入る人</h2>
+      <p class="hint">名前を追加してください。右の数字は「これまでの当番回数」。途中から使うときは現状の回数を入れておくと、その分が考慮されて公平に回ります。</p>
+      <div class="add-row">
+        <input id="memberInput" type="text" placeholder="名前を入力" maxlength="20">
+        <button class="btn btn-accent" id="addMember">追加</button>
+      </div>
+      <table class="members">
+        <thead><tr><th>名前</th><th style="text-align:center">これまでの回数</th><th></th></tr></thead>
+        <tbody id="memberBody"></tbody>
+      </table>
+      <div id="memberEmpty" class="empty">まだ登録がありません</div>
+    </div>
+  </section>
+
+  <!-- 2. 当番日 -->
+  <section class="panel" id="panel-days">
+    <div class="card">
+      <h2><span class="dot"></span>今月の当番日</h2>
+      <p class="hint">当番が必要な日をタップして選びます。「土日を選ぶ」でまとめて指定もできます。</p>
+      <div class="calbar">
+        <div class="mlabel" id="daysMonthLabel"></div>
+        <div class="btnrow">
+          <button class="btn btn-ghost btn-sm" id="pickWeekend">土日を選ぶ</button>
+          <button class="btn btn-ghost btn-sm" id="clearDays">クリア</button>
+        </div>
+      </div>
+      <div class="cal" id="daysCal"></div>
+      <div class="perday">
+        <label>1日あたりの当番人数</label>
+        <div class="stepper">
+          <button id="pdMinus">−</button>
+          <div class="val" id="pdVal">1</div>
+          <button id="pdPlus">＋</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. NG日 -->
+  <section class="panel" id="panel-ng">
+    <div class="card">
+      <h2><span class="dot"></span>希望休・NG日</h2>
+      <p class="hint">メンバーを選んでから、当番日（緑）の中で都合が悪い日をタップします。赤くなった日はその人を割り当てません。</p>
+      <div class="chips" id="ngChips"></div>
+      <div class="cal" id="ngCal"></div>
+      <div id="ngNoDuty" class="empty" style="display:none">先に「当番日」を設定してください</div>
+    </div>
+  </section>
+
+  <!-- 4. 当番表 -->
+  <section class="panel" id="panel-result">
+    <div class="card no-print">
+      <h2><span class="dot"></span>当番表をつくる</h2>
+      <p class="hint">「自動で組む」を押すと、回数が少ない人を優先しつつNG日を避けて割り当てます。結果は各行のプルダウンで手直しできます。</p>
+      <div class="btnrow" style="margin-bottom:6px">
+        <button class="btn btn-accent" id="generate">⚾ 自動で組む</button>
+        <button class="btn btn-ghost btn-sm" id="printBtn">🖨 印刷</button>
+      </div>
+      <div id="genWarn"></div>
+      <ul class="sched-list" id="schedList"></ul>
+      <div id="schedEmpty" class="empty">まだ当番表がありません。「自動で組む」を押してください。</div>
+    </div>
+
+    <div class="card no-print" id="fairCard" style="display:none">
+      <h2><span class="dot"></span>回数バランス</h2>
+      <p class="hint">今月ぶん（濃い数字）＋これまでの回数の合計です。棒が揃っているほど公平。</p>
+      <div class="fair" id="fairBars"></div>
+      <div class="btnrow" style="margin-top:14px">
+        <button class="btn btn-primary btn-sm" id="commit">この月を確定して回数に反映</button>
+      </div>
+      <p class="footnote">確定すると今月の担当数が「これまでの回数」に加算され、翌月もそのまま公平に続けられます。</p>
+    </div>
+
+    <div class="card no-print">
+      <h2><span class="dot"></span>データの保存・読み込み</h2>
+      <p class="hint">設定をファイルに保存しておけば、次回もこのページで読み込んで続きから使えます。</p>
+      <div class="btnrow">
+        <button class="btn btn-ghost btn-sm" id="saveData">💾 ファイルに保存</button>
+        <button class="btn btn-ghost btn-sm" id="loadData">📂 読み込み</button>
+        <input type="file" id="fileInput" accept="application/json" style="display:none">
+      </div>
+    </div>
+
+    <!-- 印刷専用レイアウト -->
+    <div class="print-only" id="printArea"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ====== state ====== */
+const today = new Date();
+let state = {
+  teamName:"",
+  year: today.getFullYear(),
+  month: today.getMonth()+1, // 1-12
+  members: [],   // {id, name, base}
+  dutyDates: [], // "YYYY-MM-DD"
+  perDay: 1,
+  ng: {},        // {memberId:[dates]}
+  assignments: {}, // {date:[memberId,...]}
+};
+let activeNgMember = null;
+let uid = 1;
+
+const WD = ["日","月","火","水","木","金","土"];
+const $ = s=>document.querySelector(s);
+const $$ = s=>document.querySelectorAll(s);
+
+function pad(n){return String(n).padStart(2,"0");}
+function dkey(y,m,d){return y+"-"+pad(m)+"-"+pad(d);}
+function daysInMonth(y,m){return new Date(y,m,0).getDate();}
+function firstDow(y,m){return new Date(y,m-1,1).getDay();}
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),1900);}
+
+/* ====== init selectors ====== */
+(function initSelectors(){
+  const sy=$("#selYear"), sm=$("#selMonth");
+  for(let y=today.getFullYear()-1;y<=today.getFullYear()+2;y++){
+    const o=document.createElement("option");o.value=y;o.textContent=y+"年";if(y===state.year)o.selected=true;sy.appendChild(o);
+  }
+  for(let m=1;m<=12;m++){
+    const o=document.createElement("option");o.value=m;o.textContent=m+"月";if(m===state.month)o.selected=true;sm.appendChild(o);
+  }
+  sy.onchange=()=>{state.year=+sy.value;onMonthChange();};
+  sm.onchange=()=>{state.month=+sm.value;onMonthChange();};
+})();
+
+function onMonthChange(){
+  // 月が変わったら、その月以外の選択は無効になるので当番日・NG・結果をリセット
+  state.dutyDates=[];state.ng={};state.assignments={};
+  renderAll();
+}
+
+/* ====== tabs ====== */
+$$("nav.tabs button").forEach(b=>{
+  b.onclick=()=>{
+    $$("nav.tabs button").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    $$(".panel").forEach(p=>p.classList.remove("active"));
+    $("#panel-"+b.dataset.tab).classList.add("active");
+    if(b.dataset.tab==="ng") renderNgCal();
+  };
+});
+
+/* ====== members ====== */
+$("#teamName").oninput=e=>state.teamName=e.target.value;
+$("#addMember").onclick=addMember;
+$("#memberInput").addEventListener("keydown",e=>{if(e.key==="Enter")addMember();});
+function addMember(){
+  const inp=$("#memberInput");const name=inp.value.trim();
+  if(!name){return;}
+  state.members.push({id:uid++,name,base:0});
+  inp.value="";inp.focus();
+  renderMembers();renderNgChips();
+}
+function renderMembers(){
+  const tb=$("#memberBody");tb.innerHTML="";
+  $("#memberEmpty").style.display = state.members.length? "none":"block";
+  state.members.forEach(m=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td class="name"></td>
+      <td class="cnt" style="text-align:center"><input type="number" min="0" value="${m.base}"></td>
+      <td class="act"><button class="del" title="削除">✕</button></td>`;
+    tr.querySelector(".name").textContent=m.name;
+    tr.querySelector("input").onchange=e=>{m.base=Math.max(0,parseInt(e.target.value)||0);e.target.value=m.base;};
+    tr.querySelector(".del").onclick=()=>{
+      state.members=state.members.filter(x=>x.id!==m.id);
+      delete state.ng[m.id];
+      Object.keys(state.assignments).forEach(d=>{state.assignments[d]=state.assignments[d].filter(id=>id!==m.id);});
+      if(activeNgMember===m.id)activeNgMember=null;
+      renderMembers();renderNgChips();renderNgCal();renderResult();
+    };
+    tb.appendChild(tr);
+  });
+}
+
+/* ====== days calendar ====== */
+function buildCal(container,opt){
+  // opt.mode: 'duty' | 'ng'
+  container.innerHTML="";
+  ["日","月","火","水","木","金","土"].forEach((w,i)=>{
+    const d=document.createElement("div");d.className="dow"+(i===0?" sun":i===6?" sat":"");d.textContent=w;container.appendChild(d);
+  });
+  const fd=firstDow(state.year,state.month);
+  const dim=daysInMonth(state.year,state.month);
+  for(let i=0;i<fd;i++){const b=document.createElement("div");b.className="cell blank";container.appendChild(b);}
+  for(let d=1;d<=dim;d++){
+    const key=dkey(state.year,state.month,d);
+    const dow=new Date(state.year,state.month-1,d).getDay();
+    const cell=document.createElement("div");
+    cell.className="cell"+(dow===0?" sun":dow===6?" sat":"");
+    cell.innerHTML="<span>"+d+"</span>";
+    const isToday = state.year===today.getFullYear()&&state.month===today.getMonth()+1&&d===today.getDate();
+    if(isToday)cell.classList.add("today");
+
+    if(opt.mode==="duty"){
+      cell.classList.add("selectable");
+      if(state.dutyDates.includes(key))cell.classList.add("duty");
+      cell.onclick=()=>{
+        if(state.dutyDates.includes(key)){
+          state.dutyDates=state.dutyDates.filter(x=>x!==key);
+          Object.values(state.ng).forEach(arr=>{const i=arr.indexOf(key);if(i>-1)arr.splice(i,1);});
+          delete state.assignments[key];
+        }else{state.dutyDates.push(key);}
+        renderDaysCal();
+      };
+    }else{ // ng mode
+      if(state.dutyDates.includes(key)){
+        cell.classList.add("duty");
+        if(activeNgMember!=null){
+          cell.classList.add("selectable");
+          const arr=state.ng[activeNgMember]||[];
+          if(arr.includes(key)){cell.classList.remove("duty");cell.classList.add("ng");}
+          cell.onclick=()=>{
+            if(!state.ng[activeNgMember])state.ng[activeNgMember]=[];
+            const a=state.ng[activeNgMember];const i=a.indexOf(key);
+            if(i>-1)a.splice(i,1);else a.push(key);
+            renderNgCal();
+          };
+        }
+      }else{
+        cell.classList.add("disabled");
+      }
+    }
+    container.appendChild(cell);
+  }
+}
+function renderDaysCal(){
+  $("#daysMonthLabel").innerHTML = state.year+"年 <b>"+state.month+"</b>月";
+  buildCal($("#daysCal"),{mode:"duty"});
+}
+function renderNgCal(){
+  const noDuty = state.dutyDates.length===0;
+  $("#ngNoDuty").style.display = noDuty? "block":"none";
+  $("#ngCal").style.display = noDuty? "none":"grid";
+  if(!noDuty) buildCal($("#ngCal"),{mode:"ng"});
+}
+function renderNgChips(){
+  const box=$("#ngChips");box.innerHTML="";
+  if(state.members.length===0){box.innerHTML='<span class="empty" style="padding:0">先にメンバーを登録してください</span>';return;}
+  if(activeNgMember==null||!state.members.find(m=>m.id===activeNgMember))activeNgMember=state.members[0].id;
+  state.members.forEach(m=>{
+    const c=document.createElement("button");
+    c.className="chip"+(m.id===activeNgMember?" active":"");
+    const cnt=(state.ng[m.id]||[]).length;
+    c.innerHTML=m.name+(cnt?'<span class="b">NG'+cnt+'</span>':"");
+    c.onclick=()=>{activeNgMember=m.id;renderNgChips();renderNgCal();};
+    box.appendChild(c);
+  });
+}
+
+/* perDay stepper */
+$("#pdMinus").onclick=()=>{state.perDay=Math.max(1,state.perDay-1);$("#pdVal").textContent=state.perDay;};
+$("#pdPlus").onclick=()=>{state.perDay=Math.min(8,state.perDay+1);$("#pdVal").textContent=state.perDay;};
+$("#pickWeekend").onclick=()=>{
+  const dim=daysInMonth(state.year,state.month);
+  for(let d=1;d<=dim;d++){
+    const dow=new Date(state.year,state.month-1,d).getDay();
+    const key=dkey(state.year,state.month,d);
+    if((dow===0||dow===6)&&!state.dutyDates.includes(key))state.dutyDates.push(key);
+  }
+  renderDaysCal();
+};
+$("#clearDays").onclick=()=>{state.dutyDates=[];state.ng={};state.assignments={};renderDaysCal();};
+
+/* ====== generation (fair rotation) ====== */
+function sortedDuty(){return [...state.dutyDates].sort();}
+function generate(){
+  if(state.members.length===0){toast("メンバーを登録してください");return;}
+  if(state.dutyDates.length===0){toast("当番日を選んでください");return;}
+  const duties=sortedDuty();
+  // 累計カウント＝これまでの回数(base)を初期値に
+  const count={};const lastIdx={};
+  state.members.forEach(m=>{count[m.id]=m.base;lastIdx[m.id]=-99;});
+  const assignments={};
+  duties.forEach((date,i)=>{
+    const picked=[];
+    for(let slot=0;slot<state.perDay;slot++){
+      // 候補：NGでない & その日まだ未選出
+      let cand=state.members.filter(m=>{
+        const ng=state.ng[m.id]||[];
+        return !ng.includes(date) && !picked.includes(m.id);
+      });
+      if(cand.length===0)break;
+      // 並べ替え：累計昇順 → 直近からの間隔が長い順 → ランダム
+      cand=cand.map(m=>({m,r:Math.random()}))
+        .sort((a,b)=>{
+          if(count[a.m.id]!==count[b.m.id])return count[a.m.id]-count[b.m.id];
+          const ga=i-lastIdx[a.m.id], gb=i-lastIdx[b.m.id];
+          if(ga!==gb)return gb-ga;
+          return a.r-b.r;
+        });
+      const chosen=cand[0].m;
+      picked.push(chosen.id);
+      count[chosen.id]++;lastIdx[chosen.id]=i;
+    }
+    assignments[date]=picked;
+  });
+  state.assignments=assignments;
+  renderResult();
+  toast("当番表を作成しました");
+}
+$("#generate").onclick=generate;
+
+function renderResult(){
+  const duties=sortedDuty();
+  const list=$("#schedList");list.innerHTML="";
+  const hasAssign=Object.keys(state.assignments).length>0;
+  $("#schedEmpty").style.display=hasAssign?"none":"block";
+  $("#fairCard").style.display=hasAssign?"block":"none";
+
+  // 不足チェック
+  let shortage=0;
+  duties.forEach(d=>{const a=state.assignments[d]||[];if(a.length<state.perDay)shortage++;});
+  $("#genWarn").innerHTML = (hasAssign&&shortage)? '<div class="warn">⚠ '+shortage+'日はNG日が重なり、人数が埋まりませんでした。プルダウンで調整するか、NG日を見直してください。</div>':"";
+
+  duties.forEach(date=>{
+    const [y,m,d]=date.split("-").map(Number);
+    const dow=new Date(y,m-1,d).getDay();
+    const a=state.assignments[date]||[];
+    const li=document.createElement("li");
+    const wc=dow===0?"sun":dow===6?"sat":"";
+    let html=`<div class="date"><div class="d">${d}</div><div class="w ${wc}">${WD[dow]}</div></div><div class="who"></div>`;
+    li.innerHTML=html;
+    const who=li.querySelector(".who");
+    for(let slot=0;slot<state.perDay;slot++){
+      const sel=document.createElement("select");
+      const cur=a[slot];
+      const optNone=document.createElement("option");optNone.value="";optNone.textContent="—（未定）";sel.appendChild(optNone);
+      state.members.forEach(mm=>{
+        const o=document.createElement("option");o.value=mm.id;o.textContent=mm.name;
+        if(cur===mm.id)o.selected=true;sel.appendChild(o);
+      });
+      if(cur===undefined||cur===null)sel.classList.add("unset");
+      sel.onchange=e=>{
+        const v=e.target.value===""?null:+e.target.value;
+        if(!state.assignments[date])state.assignments[date]=[];
+        state.assignments[date][slot]=v;
+        renderResult();
+      };
+      who.appendChild(sel);
+    }
+    list.appendChild(li);
+  });
+  renderFair();
+}
+
+function renderFair(){
+  const box=$("#fairBars");box.innerHTML="";
+  const monthCount={};state.members.forEach(m=>monthCount[m.id]=0);
+  Object.values(state.assignments).forEach(arr=>arr.forEach(id=>{if(id!=null&&monthCount[id]!=null)monthCount[id]++;}));
+  const totals=state.members.map(m=>m.base+monthCount[m.id]);
+  const max=Math.max(1,...totals);
+  state.members.forEach(m=>{
+    const tot=m.base+monthCount[m.id];
+    const row=document.createElement("div");row.className="frow";
+    row.innerHTML=`<div class="fname"></div><div class="bar"><i style="width:${tot/max*100}%"></i></div>
+      <div class="fnum"><b>+${monthCount[m.id]}</b> / ${tot}</div>`;
+    row.querySelector(".fname").textContent=m.name;
+    box.appendChild(row);
+  });
+}
+
+$("#commit").onclick=()=>{
+  const monthCount={};state.members.forEach(m=>monthCount[m.id]=0);
+  Object.values(state.assignments).forEach(arr=>arr.forEach(id=>{if(id!=null&&monthCount[id]!=null)monthCount[id]++;}));
+  state.members.forEach(m=>m.base+=monthCount[m.id]);
+  renderMembers();renderFair();
+  toast("回数に反映しました");
+};
+
+/* ====== print ====== */
+$("#printBtn").onclick=()=>{
+  if(Object.keys(state.assignments).length===0){toast("先に当番表を作成してください");return;}
+  buildPrint();window.print();
+};
+function buildPrint(){
+  const duties=sortedDuty();
+  const nameOf=id=>{const m=state.members.find(x=>x.id===id);return m?m.name:"—";};
+  let rows="";
+  duties.forEach(date=>{
+    const [y,m,d]=date.split("-").map(Number);
+    const dow=new Date(y,m-1,d).getDay();
+    const a=state.assignments[date]||[];
+    const names=[];for(let s=0;s<state.perDay;s++){names.push(a[s]!=null?nameOf(a[s]):"—");}
+    rows+=`<tr><td class="pd">${m}/${d}（${WD[dow]}）</td><td>${names.join("　・　")}</td></tr>`;
+  });
+  $("#printArea").innerHTML=`
+    <div class="p-title">
+      <div class="pt-team">${state.teamName||""}</div>
+      <div class="pt-month">${state.year}年 ${state.month}月　当番表</div>
+      <div class="pt-sub">1日あたり ${state.perDay}名</div>
+    </div>
+    <table class="ptable">
+      <thead><tr><th>日にち</th><th>担当</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot class="pfoot"><tr><td colspan="2">作成：当番表メーカー</td></tr></tfoot>
+    </table>`;
+}
+
+/* ====== save / load ====== */
+$("#saveData").onclick=()=>{
+  const data=JSON.stringify(state,null,2);
+  const blob=new Blob([data],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  const fn=(state.teamName||"当番表").replace(/\s+/g,"_")+"_"+state.year+"-"+pad(state.month)+".json";
+  a.href=url;a.download=fn;a.click();URL.revokeObjectURL(url);
+  toast("保存しました");
+};
+$("#loadData").onclick=()=>$("#fileInput").click();
+$("#fileInput").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const d=JSON.parse(ev.target.result);
+      if(!d.members||!Array.isArray(d.members))throw 0;
+      state=Object.assign({teamName:"",year:today.getFullYear(),month:today.getMonth()+1,members:[],dutyDates:[],perDay:1,ng:{},assignments:{}},d);
+      uid = Math.max(0,...state.members.map(m=>m.id))+1;
+      activeNgMember=null;
+      // reflect selectors
+      $("#teamName").value=state.teamName;
+      $("#selYear").value=state.year;$("#selMonth").value=state.month;
+      $("#pdVal").textContent=state.perDay;
+      renderAll();toast("読み込みました");
+    }catch(err){toast("ファイルを読み込めませんでした");}
+  };
+  r.readAsText(f);
+  e.target.value="";
+};
+
+/* ====== render all ====== */
+function renderAll(){
+  renderMembers();
+  renderDaysCal();
+  renderNgChips();
+  renderNgCal();
+  renderResult();
+  $("#pdVal").textContent=state.perDay;
+}
+renderAll();
+</script>
+</body>
+</html>
